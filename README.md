@@ -1,4 +1,4 @@
-NOTE! This project is based on a June 2026 version of OWOT and may not have complete feature parity with OWOT.
+NOTE! This project is based on a November 2026 version of OWOT and may not have complete feature parity with OWOT.
 
 # kat's world of text || ivywalls <-> NWoT Plus #
 
