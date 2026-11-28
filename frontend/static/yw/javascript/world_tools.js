@@ -29,6 +29,7 @@ register_chat_command("search", function(args) {
 class InteractiveTable {
 	headers = [];
 	rowsById = {};
+	scheduledChanges = new Map();
 
 	tbody = null;
 	selectedRows = new Set();
@@ -200,7 +201,7 @@ class InteractiveTable {
 		let column = row.columns[name];
 		if(!column) return;
 
-		this._normalizeAndSetValue(column.cellElement, value);
+		this.scheduledChanges.set(column.cellElement, value);
 	}
 
 	removeRow(id) {
@@ -209,6 +210,14 @@ class InteractiveTable {
 		let elm = row.rowElement;
 		elm.remove();
 		delete this.rowsById[id];
+	}
+
+	iterateScheduledChanges() {
+		let changes = this.scheduledChanges;
+		changes.forEach((value, elm) => {
+			this._normalizeAndSetValue(elm, value);
+			changes.delete(elm);
+		});
 	}
 }
 
@@ -223,8 +232,8 @@ class WTWTracker {
 	isVisible = false;
 	hasInitiallyOpened = false;
 	dataTable = null;
-	totalLog = {};
-	worldRecord = {};
+	totalLog = new Map();
+	worldRecord = new Map();
 	rollbackRecord = {};
 	rollbackMaxDepth = 90;
 	linkRecord = {};
@@ -267,13 +276,15 @@ class WTWTracker {
 			if(!this.doAutoselect) return;
 			let idx = charY * tileC + charX;
 			let tilePos = tileY + "," + tileX;
-			let rec = this.worldRecord[tilePos]?.[idx];
+			let rec = this.worldRecord.get(tilePos)?.[idx];
 			if(rec != null) {
 				let ipAddr = this.seqLookup[rec];
 				// ip addresses are also IDs in the table
 				this.dataTable.selectRow(ipAddr);
 			}
 		});
+
+		this._updateTableLoop();
 	}
 
 	show() {
@@ -288,6 +299,13 @@ class WTWTracker {
 		if(this.frame) {
 			this.frame.style.display = "none";
 		}
+	}
+
+	_updateTableLoop() {
+		if(this.dataTable && this.isVisible) {
+			this.dataTable.iterateScheduledChanges();
+		}
+		window.requestAnimationFrame(this._updateTableLoop.bind(this));
 	}
 
 	setCoordRadius(value) {
@@ -423,17 +441,16 @@ class WTWTracker {
 			obj[charIdx] = colorRef.seq;
 		}
 
-		let log = this.totalLog[clientIp];
+		let log = this.totalLog.get(clientIp);
 		if(!log) {
 			log = {
 				editCount: 0,
 				linkCount: 0,
-				tiles: {},
-				reg4x4: {},
-				reg25x25: {},
-				tileRecord: {}
+				tiles: new Set(),
+				reg4x4: new Set(),
+				reg25x25: new Set()
 			};
-			this.totalLog[clientIp] = log;
+			this.totalLog.set(clientIp, log);
 
 			let ipAddrTextContainer = document.createElement("div");
 			ipAddrTextContainer.style.display = "flex";
@@ -467,7 +484,14 @@ class WTWTracker {
 
 		
 		if(inRangeForColor) {
-			(this.worldRecord[tilePos] ??= {})[charIdx] = colorRef.seq;
+			let rec;
+			if(!this.worldRecord.has(tilePos)) {
+				rec = {};
+				this.worldRecord.set(tilePos, rec);
+			} else {
+				rec = this.worldRecord.get(tilePos);
+			}
+			rec[charIdx] = colorRef.seq;
 		}
 
 		if(type == "write") {
@@ -475,15 +499,15 @@ class WTWTracker {
 		} else if(type == "link") {
 			log.linkCount++;
 		}
-		log.tiles[tilePos] = 1;
-		log.reg4x4[Math.floor(tileY / 4) + "," + Math.floor(tileX / 4)] = 1;
-		log.reg25x25[Math.floor(tileY / 25) + "," + Math.floor(tileX / 25)] = 1;
+		log.tiles.add(tilePos);
+		log.reg4x4.add(Math.floor(tileY / 4) + "," + Math.floor(tileX / 4));
+		log.reg25x25.add(Math.floor(tileY / 25) + "," + Math.floor(tileX / 25));
 
 		this.dataTable.updateRowValue(clientIp, "edits", log.editCount);
 		this.dataTable.updateRowValue(clientIp, "links", log.linkCount);
-		this.dataTable.updateRowValue(clientIp, "tiles", Object.keys(log.tiles).length);
-		this.dataTable.updateRowValue(clientIp, "distinct4x4", Object.keys(log.reg4x4).length);
-		this.dataTable.updateRowValue(clientIp, "distinct25x25", Object.keys(log.reg25x25).length);
+		this.dataTable.updateRowValue(clientIp, "tiles", log.tiles.size);
+		this.dataTable.updateRowValue(clientIp, "distinct4x4", log.reg4x4.size);
+		this.dataTable.updateRowValue(clientIp, "distinct25x25", log.reg25x25.size);
 	}
 
 	handleUpdate(data) {
@@ -536,14 +560,13 @@ class WTWTracker {
 
 	clearColors() {
 		coloredChars = {};
-		this.worldRecord = {};
+		this.worldRecord.clear();
 		this.world.redraw();
 	}
 
 	recreateColors() {
-		for(let pos in this.worldRecord) {
+		for(let [pos, rec] of this.worldRecord) {
 			let obj = {};
-			let rec = this.worldRecord[pos];
 			for(let str in rec) {
 				let idx = parseInt(str);
 				let charX = idx % tileC;
@@ -699,7 +722,7 @@ class WTWTracker {
 		let rules = this.assembleRestrRules(ipAddresses, limType, locationStat, regionRestriction, charRateLimit, restrictColor);
 		ajaxRequest({
 			type: "POST",
-			url: "/administrator/api/restrictions",
+			url: "/api/admin/restrictions",
 			data: {
 				kind: "prepend",
 				rules: JSON.stringify(rules.map(r => r + ";tag=rl"))
@@ -716,7 +739,7 @@ class WTWTracker {
 	retrieveRateLimits(callback) {
 		ajaxRequest({
 			type: "GET",
-			url: "/administrator/api/restrictions",
+			url: "/api/admin/restrictions",
 			data: {
 				tag: "rl"
 			},
@@ -777,6 +800,7 @@ class WTWTracker {
 		frame.style.display = "flex";
 		frame.style.flexDirection = "column";
 		frame.style.gap = "2px";
+		frame.style.boxSizing = "border-box";
 
 		let titleBar = document.createElement("div");
 		titleBar.style.display = "flex";
@@ -1173,7 +1197,7 @@ class WTWTracker {
 		frame.appendChild(controlButtonArea);
 		frame.appendChild(rateLimitControls);
 
-		let resizeStatus = makeElementResizable(frame);
+		let resizeStatus = makeElementResizable(frame, 515, 265);
 		makeElementDraggable(titleBar, frame, [ closeButton ], function() {
 			if(resizeStatus.elementIsResizing) {
 				return -1;
