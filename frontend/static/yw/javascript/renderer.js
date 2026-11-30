@@ -835,6 +835,8 @@ function renderChar(textRender, offsetX, offsetY, char, color, cellW, cellH, pro
 		isLink = true;
 		if(linkType == "url") {
 			linkColor = defaultURLLinkColor;
+		} else if(linkType == "script") {
+			linkColor = "rgb(255,0,0)";
 		} else if(linkType == "coord") {
 			linkColor = defaultCoordLinkColor;
 		} else if(linkType == "note") {
@@ -1181,8 +1183,11 @@ function renderContent(textRenderCtx, tileX, tileY, clampW, clampH, offsetX, off
 			var cellLinkType = null;
 			if(tileColProps && tileColProps.link) {
 				cellLinkType = tileColProps.link.type;
-				if(tileColProps.link.type == "url" && tileColProps.link.url.startsWith("note:")) {
-					cellLinkType = "note";
+				if(tileColProps.link.type == "url") {
+					if (tileColProps.link.url.startsWith("note:"))
+						cellLinkType = "note";
+					else if (tileColProps.link.url.startsWith("javascript:") || tileColProps.link.url.startsWith("action:"))
+						cellLinkType = "script";
 				}
 			}
 			var protValue = writability;

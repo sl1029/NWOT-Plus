@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-	Options for "{{ world }}" | Our World of Text
+	Options for "{{ world }}" | Kat's World of Text
 {% endblock %}
 
 {% block endhead %}
@@ -293,7 +293,7 @@
 			<p class="set_description">
 				Who can visit and write on this world, by default.
 				You can designate members below.
-				Write-permissions can be overridden for particular sections of your world: visit your world, then click the "More" menu for options.
+				Write-permissions can be overridden for particular sections of yKat's World: visit yKat's World, then click the "More" menu for options.
 			</p>
 			<form method="POST" action="">
 				<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrftoken }}" />
@@ -482,7 +482,7 @@
 		<div class="content_set_title">Style</div>
 		<div class="content_set_content" id="world_style">
 			<p class="set_description">
-				Custom colors for your world.
+				Custom colors for yKat's World.
 			</p>
 			<form method="POST" action="">
 				<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrftoken }}" />
@@ -583,7 +583,7 @@
 				<span style="font-size:80%"><i>{{ color_palette_message }}</i></span>
 			{% endif %}
 			<p class="set_description">
-				Limited color palette for your world (max 300). Use color formats such as #04D3D3, #FE0, or rgb(4, 211, 211).
+				Limited color palette for yKat's World (max 300). Use color formats such as #04D3D3, #FE0, or rgb(4, 211, 211).
 			</p>
 			<form method="POST" action="">
 				<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrftoken }}" />
@@ -857,7 +857,7 @@
 	</div>
 
 	<div class="content_set">
-		<div class="content_set_title">Download Your World</div>
+		<div class="content_set_title">Download YKat's World</div>
 		<div class="content_set_content">
 			<span style="margin-left:1em"><a href="/accounts/download/{{ world }}/">Download</a></span>
 		</div>
