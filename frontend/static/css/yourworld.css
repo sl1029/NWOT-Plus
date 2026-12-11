@@ -2,6 +2,36 @@
 	margin: 0;
 	padding: 0;
 }
+/* Menu colors. owot.js sets data-theme="light"/"dark" on <html>:
+   it follows the system theme until the day/night toggle is used.
+   A world's own menu color (menu_color() in owot.js) wins over both. */
+:root {
+	--menu-bg: #E5E5FF;
+	--menu-text: #555;
+	--menu-border: #ccc;
+	--menu-hover: white;
+	--coords-bg: #E5E5FF;
+	--coords-text: #555;
+	--tab-bg: rgba(0, 0, 255, .1);
+	--tab-hover: #CCCCFF;
+	--tab-active-bg: #B2B2FF;
+	--tab-active-text: white;
+}
+:root[data-theme="dark"] {
+	--menu-bg: #1f1f2e;
+	--menu-text: #c8c8d8;
+	--menu-border: #3a3a52;
+	--menu-hover: #33334d;
+	--coords-bg: #1f1f2e;
+	--coords-text: #b0b0c4;
+	--tab-bg: rgba(140, 140, 255, .18);
+	--tab-hover: #33335a;
+	--tab-active-bg: #4a4a80;
+	--tab-active-text: white;
+}
+:root[data-theme="dark"] #nav {
+	color-scheme: dark; /* dark checkboxes and zoom slider */
+}
 html, body {
 	overflow: hidden;
 	width: 100%;
@@ -86,19 +116,25 @@ a:visited {
 	z-index: 100;
 }
 .ui-vis {
-	background-color: rgba(0, 0, 255, .1);
+	background-color: var(--tab-bg);
 	padding: 2px;
 }
 .tab {
 	padding-top: 0;
 }
 .corner-tab:hover {
-	background-color: #CCCCFF;
+	background-color: var(--tab-hover);
 	cursor: default;
 }
 .corner-tab:active {
-	color: white;
-	background-color: #B2B2FF;
+	color: var(--tab-active-text);
+	background-color: var(--tab-active-bg);
+}
+#theme_toggle {
+	cursor: pointer;
+	display: inline-block;
+	min-width: 1.2em;
+	text-align: center;
 }
 .menu-corner {
 	position: absolute;
@@ -131,8 +167,8 @@ a:visited {
 	position: absolute;
 	bottom: 0;
 	right: 0;
-	color: #555;
-	background: #E5E5FF;
+	color: var(--coords-text);
+	background: var(--coords-bg);
 	cursor: pointer;
 }
 .menu {
@@ -143,40 +179,51 @@ a:visited {
 	box-sizing: border-box;
 }
 #menu.hover {
-	color: #555;
-	background: #E5E5FF;
-	border-left: 1px solid #ccc;
+	color: var(--menu-text);
+	background: var(--menu-bg);
+	border-left: 1px solid var(--menu-border);
 }
+/* The menu drops down as a horizontal bar under the "Menu" tab.
+   #nav stays a block (menu.js slides it open with display: block);
+   the entries sit in a row inside #list and wrap on narrow screens. */
 #nav {
 	position: absolute;
-	text-align: right;
 	top: 1.5em;
-	background: #E5E5FF;
-	width: 8em;
-	color: #555;
-	border-left: 1px solid #ccc;
-	border-bottom: 1px solid #ccc;
+	background: var(--menu-bg);
+	color: var(--menu-text);
+	width: max-content;
+	max-width: 100%;
+	box-sizing: border-box;
+	border-left: 1px solid var(--menu-border);
+	border-bottom: 1px solid var(--menu-border);
 	overflow: hidden;
 	max-height: 100%;
 }
-#nav li {
-	display: block;
-	list-style: none;
-	position: relative;
-	cursor: pointer;
-	border-top: 1px solid #ccc;
+#list {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 }
-#nav li:first-child {
-	border-top: 0;
+#nav .menu-entry {
+	display: flex;
+	align-items: center;
+	padding: 2px 6px;
+	white-space: nowrap;
+	cursor: pointer;
+	border-left: 1px solid var(--menu-border);
+}
+#nav .menu-entry:first-child {
+	border-left: 0;
+}
+#nav .menu-entry.hover {
+	background-color: var(--menu-hover);
+}
+#nav .menu-entry input[type="checkbox"] {
+	margin-right: 3px;
+	vertical-align: middle;
 }
 #nav a {
 	display: block;
-}
-* html #nav ul {
-	line-height: 0;
-}
-#nav li.hover {
-	background-color: white;
 }
 #goto_submit {
 	margin-left: 1em;
@@ -249,11 +296,11 @@ a:visited {
 	align-items: center;
 }
 #chat_open:hover {
-	background-color: #CCCCFF;
+	background-color: var(--tab-hover);
 }
 #chat_open:active {
-	color: white;
-	background-color: #B2B2FF;
+	color: var(--tab-active-text);
+	background-color: var(--tab-active-bg);
 }
 #usr_online {
 	padding-left: 16px;
@@ -518,7 +565,7 @@ a:visited {
 	background-image: url("/static/unloaded_night.png");
 }
 #zoombar {
-	width: 100%;
+	width: 8em;
 }
 .color_btn {
 	background-color: black;

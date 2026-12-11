@@ -61,8 +61,10 @@ function Menu(titleEl, menuEl, menuCornerAreaEl) {
 		} else {
 			btnText.appendChild(text);
 		}
-		btnText.onclick = action;
+		// on the whole tab, so its padding is clickable too
+		btn.onclick = action;
 		_this.menuCornerAreaEl.appendChild(btn);
+		return btn;
 	}
 
 	this.hideNow = function() {
@@ -87,12 +89,18 @@ function Menu(titleEl, menuEl, menuCornerAreaEl) {
 		_this.slide("down", _this.menuEl, _this._SPEED);
 		_this.titleEl.classList.add("hover");
 	}
+	// the row that holds the entries (#list inside #nav).
+	// Elements have no getElementById, only document does, so use querySelector.
+	this.getListEl = function() {
+		return _this.menuEl.querySelector("#list");
+	}
 	this.getEntryContainer = function() {
-		var mainUl = _this.menuEl.getElementsByTagName("ul");
+		var list = _this.getListEl();
 		var entryLi = null;
-		if(mainUl.length) {
-			entryLi = document.createElement("li");
-			mainUl[0].appendChild(entryLi);
+		if(list) {
+			entryLi = document.createElement("div");
+			entryLi.className = "menu-entry";
+			list.appendChild(entryLi);
 		}
 		return entryLi;
 	}
@@ -151,12 +159,12 @@ function Menu(titleEl, menuEl, menuCornerAreaEl) {
 		var entry = _this.entriesById[id];
 		if(!entry) return;
 		var elm = entry.element;
-		var mainUl = _this.menuEl.getElementsByTagName("ul")[0];
-		if(!mainUl) {
+		var list = _this.getListEl();
+		if(!list) {
 			throw "Entry container not found";
 		}
 		elm.remove();
-		mainUl.appendChild(elm);
+		list.appendChild(elm);
 	}
 	this.pin = function() {
 		_this.pinned = true;

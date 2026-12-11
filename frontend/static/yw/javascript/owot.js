@@ -2014,21 +2014,117 @@ function menu_color(color) {
 	];
 	var bColor = int_to_hexcode(rgb_to_int(bRgb[0], bRgb[1], bRgb[2]));
 	var hColor = int_to_hexcode(rgb_to_int(hRgb[0], hRgb[1], hRgb[2]));
-	menuStyle.innerHTML = "#menu.hover, #nav {" +
-			"background: " + color + ";" +
-			"border-color: " + bColor + ";" +
-			"color: " + tColor + ";" +
+	// The world's own menu color wins over the day and night menu colors
+	// (same specificity as the theme rules, but this <style> comes later).
+	menuStyle.innerHTML = ":root, :root[data-theme] {" +
+			"--menu-bg: " + color + ";" +
+			"--menu-border: " + bColor + ";" +
+			"--menu-text: " + tColor + ";" +
+			"--menu-hover: " + hColor + ";" +
+			"--coords-bg: " + bColor + ";" +
+			"--coords-text: " + tColor + ";" +
 		"}\n" +
-		"#nav li {" +
-			"border-top-color: " + bColor + ";" +
-		"}\n" +
-		"#nav li.hover {" +
-			"background-color: " + hColor + ";" +
-		"}\n" +
-		"#coords {" +
-			"background-color: " + bColor + ";" +
-			"color: " + tColor + ";" +
+		":root[data-theme] #nav {" +
+			"color-scheme: " + (value > 128 ? "light" : "dark") + ";" +
 		"}";
+}
+
+// Day/night theme. Starts out matching the system theme (prefers-color-scheme);
+// the toggle next to "Menu" overrides it, and the choice is kept in localStorage.
+// Night always darkens the menu, but only uses night colors for the world itself
+// if the world hasn't set its own colors.
+var systemDarkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+var themeToggleBtn = null;
+var uiTheme = "day";
+var worldHasOwnColors = false;
+var nightByTheme = false; // night colors were turned on by the theme (not by /night)
+
+// true if the world changed any of the colors that night mode would replace
+function hasCustomWorldColors(style) {
+	var def = defaultStyles();
+	var keys = ["public", "member", "owner", "text", "public_text", "member_text", "owner_text"];
+	for(var i = 0; i < keys.length; i++) {
+		if(resolveColorValue(style[keys[i]]) != resolveColorValue(def[keys[i]])) return true;
+	}
+	return false;
+}
+
+function getSavedTheme() {
+	try {
+		var theme = localStorage.getItem("theme");
+		if(theme == "night" || theme == "day") return theme;
+	} catch(e) {}
+	return null;
+}
+
+function saveTheme(theme) {
+	try {
+		// picking the same theme as the system means "follow the system" again
+		if(theme == null || theme == getSystemTheme()) {
+			localStorage.removeItem("theme");
+		} else {
+			localStorage.setItem("theme", theme);
+		}
+	} catch(e) {}
+}
+
+function getSystemTheme() {
+	return systemDarkQuery && systemDarkQuery.matches ? "night" : "day";
+}
+
+function getPreferredTheme() {
+	return getSavedTheme() || getSystemTheme();
+}
+
+// Colors the UI (menu, tabs, coords) and updates the toggle. The world itself is done by applyWorldTheme().
+function setUITheme(night) {
+	uiTheme = night ? "night" : "day";
+	document.documentElement.setAttribute("data-theme", night ? "dark" : "light");
+	if(themeToggleBtn) {
+		themeToggleBtn.querySelector(".menuText").innerText = night ? "☀" : "☾";
+		themeToggleBtn.title = night ? "Switch to day mode" : "Switch to night mode";
+	}
+}
+
+// Night colors for the world, unless it has its own colors
+function applyWorldTheme() {
+	var night = uiTheme == "night" && !worldHasOwnColors;
+	if(night) {
+		w.night(w.nightMode == 2);
+	} else if(nightByTheme) {
+		w.day(true); // true: reload the world's own colors
+	}
+	nightByTheme = night;
+}
+
+// Call whenever the world's own colors have been (re)loaded into `styles`
+function onWorldColorsLoaded() {
+	worldHasOwnColors = hasCustomWorldColors(styles);
+	applyWorldTheme();
+}
+
+function applyTheme(theme) {
+	setUITheme(theme == "night");
+	applyWorldTheme();
+}
+
+function toggleDayNight() {
+	var theme = uiTheme == "night" ? "day" : "night";
+	saveTheme(theme);
+	applyTheme(theme);
+}
+
+function onSystemThemeChange() {
+	if(getSavedTheme()) return; // the toggle wins over the system theme
+	applyTheme(getSystemTheme());
+}
+
+if(systemDarkQuery) {
+	if(systemDarkQuery.addEventListener) {
+		systemDarkQuery.addEventListener("change", onSystemThemeChange);
+	} else if(systemDarkQuery.addListener) { // older Safari
+		systemDarkQuery.addListener(onSystemThemeChange);
+	}
 }
 
 function defaultStyles() {
@@ -5552,6 +5648,10 @@ function protectSelection() {
 function buildMenu() {
 	menu = new Menu(elm.menu_elm, elm.nav_elm, elm.menu_corner_area_elm);
 	w.menu = menu;
+	themeToggleBtn = menu.addCornerButton("", toggleDayNight);
+	themeToggleBtn.id = "theme_toggle";
+	// UI colors now; the world switches to night once its style has loaded (see begin())
+	setUITheme(getPreferredTheme() == "night");
 	var homeLink = document.createElement("a");
 	var homeLinkIcon = document.createElement("img");
 	homeLink.href = "/home";
@@ -8168,6 +8268,7 @@ function reapplyProperties(props) {
 
 	w.reloadRenderer();
 	w.setFlushInterval(state.worldModel.write_interval);
+	onWorldColorsLoaded(); // night colors on/off for the new world (after its name is set)
 }
 
 var ws_functions = {
@@ -8231,6 +8332,7 @@ var ws_functions = {
 		checkTextColorOverride();
 		w.redraw();
 		menu_color(styles.menu);
+		onWorldColorsLoaded(); // the world's colors changed, so night colors may (not) apply now
 	},
 	tileUpdate: function(data) {
 		w.emit("tileUpdate", data);
@@ -8814,6 +8916,7 @@ function begin() {
 		}
 		checkTextColorOverride();
 		menu_color(styles.menu);
+		onWorldColorsLoaded();
 		loadBackgroundData(function() {
 			owotCtx.clearRect(0, 0, owotWidth, owotHeight);
 			renderLoop();
